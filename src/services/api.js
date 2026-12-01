@@ -11,7 +11,7 @@ const LIVE_DIRECT_API = 'https://www.pinum.org.pk/api';
 const BASE_URL = LIVE_DIRECT_API;
 const FILE_BASE_URL = LIVE_DIRECT_ORIGIN;
 
-const NETWORK_TIMEOUT_MS = 8000;
+const NETWORK_TIMEOUT_MS = 20000;
 
 // ======================================================
 // HEADERS
@@ -20,6 +20,7 @@ const NETWORK_TIMEOUT_MS = 8000;
 const browserLikeHeaders = {
   Accept: 'application/json,text/plain,*/*',
   'Accept-Language': 'en-US,en;q=0.9',
+  Connection: 'close',
   'User-Agent':
     'Mozilla/5.0 (Linux; Android 13; Pixel 4a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
 };
@@ -138,12 +139,16 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = NETWORK_TIMEOUT_M
   }
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const getCandidateUrls = (targetUrl) => {
-  const candidates = [targetUrl];
-  if (targetUrl.includes('www.pinum.org.pk')) {
-    candidates.push(targetUrl.replace('www.pinum.org.pk', 'pinum.org.pk'));
-  }
-  return candidates;
+  // Always normalize pinum.org.pk to https://www.pinum.org.pk first (bare pinum.org.pk 301-redirects to http://)
+  const canonicalUrl = String(targetUrl || '').replace(
+    /^https?:\/\/(www\.)?pinum\.org\.pk/i,
+    'https://www.pinum.org.pk'
+  );
+  // Retry canonical URL up to 3 times on transient mobile socket/TLS resets
+  return [canonicalUrl, canonicalUrl, canonicalUrl];
 };
 
 // ======================================================
@@ -163,6 +168,9 @@ const apiRequest = async (url, options = {}, fallbackValue = null) => {
 
   for (let i = 0; i < candidates.length; i++) {
     const candidateUrl = candidates[i];
+    if (i > 0) {
+      await sleep(i * 350);
+    }
 
     try {
       const response = await fetchWithTimeout(
@@ -208,8 +216,11 @@ const apiRequest = async (url, options = {}, fallbackValue = null) => {
         errorStr.includes('timed out') ||
         errorStr.includes('network request failed') ||
         errorStr.includes('failed to fetch') ||
+        errorStr.includes('connection reset') ||
+        errorStr.includes('econnreset') ||
         errorStr.includes('connection refused') ||
-        errorStr.includes('econnrefused');
+        errorStr.includes('econnrefused') ||
+        errorStr.includes('abort');
 
       if (!isNetworkIssue) {
         throw error;

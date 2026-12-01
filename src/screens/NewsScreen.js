@@ -240,9 +240,6 @@ export default function NewsScreen({ navigation, route }) {
       const primaryUrl = buildNewsAttachmentUrl(rawLink);
       const urlsToTry = [
         primaryUrl,
-        `http://pinum.org.pk/NewsDocuments/${cleanRaw}`,
-        `https://pinum.org.pk/NewsDocuments/${cleanRaw}`,
-        `http://www.pinum.org.pk/NewsDocuments/${cleanRaw}`,
         `https://www.pinum.org.pk/NewsDocuments/${cleanRaw}`,
       ].filter(Boolean);
 
