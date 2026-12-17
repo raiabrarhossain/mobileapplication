@@ -72,75 +72,81 @@ const TRANSLATIONS = {
 const TEAM_MEMBERS = [
   {
     id: '1',
-    nameEn: 'Head of IT & Systems',
-    nameUr: 'سربراہ شعبہ آئی ٹی و سسٹم منیجر',
-    roleEn: 'Systems Manager & Project Director',
-    roleUr: 'سسٹم منیجر و ڈائریکٹر پراجیکٹس',
-    descEn: 'Strategic planning, IT governance, hospital HIS infrastructure & information security oversight.',
-    descUr: 'ہسپتال انفارمیشن سسٹم، سیکیورٹی پالیسی اور جملہ ڈیجیٹل سروسز کی قیادت اور نگرانی۔',
+    nameEn: 'Dr. Muhammad Shahbaz',
+    nameUr: 'ڈاکٹر محمد شہباز',
+    roleEn: 'Head of Department & IT Coordinator',
+    roleUr: 'سربراہ شعبہ و آئی ٹی کوآرڈینیٹر',
+    descEn: 'Head of Department & IT Coordinator overseeing hospital IT governance, strategic digitization & clinical systems.',
+    descUr: 'ہسپتال کے آئی ٹی شعبے کی قیادت، حکمتِ عملی اور تمام ڈیجیٹل سروسز کی مجموعی نگرانی۔',
     icon: 'briefcase',
     color: '#0B2265',
     bg: '#E0F2FE',
+    verified: true,
   },
   {
     id: '2',
-    nameEn: 'Lead Software Engineer',
-    nameUr: 'سینئر سافٹ ویئر انجینئر (ایچ آئی ایس لیڈ)',
-    roleEn: 'HIS & Core API Architecture',
-    roleUr: 'ہسپتال ایچ آئی ایس و اے پی آئی آرکیٹیکچر',
-    descEn: 'Full-stack ASP.NET Core & C# architecture powering electronic medical records (EMR) & patient billing.',
-    descUr: 'مریضوں کے ریکارڈ، او پی ڈی بلنگ اور مرکزی ایچ آئی ایس سرورز کی پروگرامنگ اور ڈویلپمنٹ۔',
+    nameEn: 'Muhammad Shafiq',
+    nameUr: 'محمد شفیق',
+    roleEn: 'Senior Software Engineer / Principal Scientist (Incharge IT Branch)',
+    roleUr: 'سینئر سافٹ ویئر انجینئر / پرنسپل سائنٹسٹ (انچارج آئی ٹی برانچ)',
+    descEn: 'Incharge of IT Branch leading HIS enterprise software architecture, hospital servers & clinical database workflows.',
+    descUr: 'آئی ٹی برانچ کے انچارج؛ ہسپتال ایچ آئی ایس سافٹ ویئر آرکیٹیکچر، سرورز اور کلینیکل سسٹمز کی سربراہی۔',
     icon: 'code-slash',
     color: '#2563EB',
     bg: '#EFF6FF',
+    verified: true,
   },
   {
     id: '3',
-    nameEn: 'Mobile Application Developer',
-    nameUr: 'موبائل ایپلیکیشن ڈویلپر',
-    roleEn: 'React Native Cross-Platform Lead',
-    roleUr: 'ری ایکٹ نیٹو موبائل ایپ اسپیشلسٹ',
-    descEn: 'Architect of PINUM official mobile application on Android and iOS with native offline caching & reports viewing.',
-    descUr: 'پینم آفیشل موبائل ایپ کے ڈیزائن، تیز رفتار رپورٹ ڈاؤن لوڈنگ اور جدید یو آئی کے معمار۔',
-    icon: 'phone-portrait',
-    color: '#7C3AED',
-    bg: '#F5F3FF',
+    nameEn: 'Toqueer Ahmad',
+    nameUr: 'توقیر احمد',
+    roleEn: 'IT Support Engineer',
+    roleUr: 'آئی ٹی سپورٹ انجینئر',
+    descEn: 'Technical troubleshooting, OPD & diagnostic workstation support, and smooth day-to-day user operations.',
+    descUr: 'ہسپتال کے تمام کلینیکل شعبہ جات، او پی ڈی اور عملے کو روزمرہ تکنیکی و سافٹ ویئر معاونت۔',
+    icon: 'headset',
+    color: '#D97706',
+    bg: '#FEF3C7',
+    verified: false,
   },
   {
     id: '4',
-    nameEn: 'PACS & Medical Imaging Engineer',
-    nameUr: 'پیکس و میڈیکل امیجنگ انجینئر',
-    roleEn: 'Radiology & DICOM Network Admin',
-    roleUr: 'ڈی کام ریڈیالوجی و پیکس نیٹ ورک ایڈمن',
-    descEn: 'High-speed DICOM PACS network linking PET/CT, Gamma Cameras, Linac radiotherapy and diagnostic workstations.',
-    descUr: 'پی ای ٹی اسکین، گاما کیمرہ اور شعاعی علاج کی مشینوں کا مرکزی ڈیجیٹل پیکس نیٹ ورک۔',
-    icon: 'scan',
-    color: '#D97706',
-    bg: '#FEF3C7',
-  },
-  {
-    id: '5',
-    nameEn: 'Database Administrator (DBA)',
-    nameUr: 'ڈیٹا بیس ایڈمنسٹریٹر (ڈی بی اے)',
-    roleEn: 'SQL Server High-Availability & Backups',
-    roleUr: 'ایس کیو ایل سرور ڈیٹا بیس و سیکیورٹی',
-    descEn: 'Database clustering, automated encrypted backups, data integrity, and disaster recovery operations.',
-    descUr: 'ہسپتال کے مرکزی ڈیٹا بیس کی کلسٹرنگ، روزانہ بیک اپ اور مریضوں کے ڈیٹا کی مکمل حفاظت۔',
-    icon: 'server',
-    color: '#059669',
-    bg: '#D1FAE5',
-  },
-  {
-    id: '6',
-    nameEn: 'Hardware & Field Support Specialist',
-    nameUr: 'ہارڈویئر و کلینیکل سپورٹ اسپیشلسٹ',
-    roleEn: 'Workstation & Lab Analyzer Interfacing',
-    roleUr: 'کلینیکل کمپیوٹرز و لیب مشین انٹرفیسنگ',
-    descEn: 'Automated bidirectional laboratory analyzer interfacing, barcode readers, and hospital-wide client terminals.',
-    descUr: 'لیبارٹری مشینوں کو مرکزی سسٹم سے منسلک کرنا، بارکوڈ پرنٹرز اور کلینیکل ٹرمینلز کی دیکھ بھال۔',
+    nameEn: 'Ijaz',
+    nameUr: 'اعجاز',
+    roleEn: 'Hardware Specialist',
+    roleUr: 'ہارڈویئر اسپیشلسٹ',
+    descEn: 'Maintenance and repair of clinical computers, printers, diagnostic terminals, and laboratory hardware interfacing.',
+    descUr: 'ہسپتال کے کمپیوٹرز، بارکوڈ پرنٹرز، لیب مشین انٹرفیسنگ اور ہارڈویئر آلات کی دیکھ بھال و مرمت۔',
     icon: 'hardware-chip',
     color: '#DC2626',
     bg: '#FEE2E2',
+    verified: false,
+  },
+  {
+    id: '5',
+    nameEn: 'Muhammad Bilal',
+    nameUr: 'محمد بلال',
+    roleEn: 'Network Specialist',
+    roleUr: 'نیٹ ورک اسپیشلسٹ',
+    descEn: 'Hospital LAN/fiber infrastructure, PACS imaging connectivity, firewall security, and uninterrupted network uptime.',
+    descUr: 'ہسپتال کے فائبر و لوکل نیٹ ورک، پیکس کنیکٹیویٹی، فائر وال سیکیورٹی اور بلا تعطل انٹرنیٹ کی فراہمی۔',
+    icon: 'git-network',
+    color: '#059669',
+    bg: '#D1FAE5',
+    verified: false,
+  },
+  {
+    id: '6',
+    nameEn: 'Abrar Hussain',
+    nameUr: 'ابرار حسین',
+    roleEn: 'Junior Programmer & Developer of this App',
+    roleUr: 'جونیئر پروگرامر و پینم ایپ ڈویلپر',
+    descEn: 'Junior Programmer and developer of this PINUM official mobile app, digital report viewer & patient portal.',
+    descUr: 'جونیئر پروگرامر اور اس پینم موبائل ایپ کے ڈویلپر؛ آن لائن لیب رپورٹس، چیٹ بوٹ اور مریض پورٹل کی تیاری۔',
+    icon: 'phone-portrait',
+    color: '#7C3AED',
+    bg: '#F5F3FF',
+    verified: true,
   },
 ];
 
@@ -319,9 +325,19 @@ export default function ITTeamScreen({ navigation, route }) {
                 </View>
 
                 <View style={styles.memberInfoCol}>
-                  <Text style={styles.memberName}>
-                    {isUrdu ? member.nameUr : member.nameEn}
-                  </Text>
+                  <View style={styles.memberNameRow}>
+                    <Text style={styles.memberName}>
+                      {isUrdu ? member.nameUr : member.nameEn}
+                    </Text>
+                    {member.verified && (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={17}
+                        color="#16A34A"
+                        style={styles.verifiedTick}
+                      />
+                    )}
+                  </View>
                   <Text style={styles.memberRole}>
                     {isUrdu ? member.roleUr : member.roleEn}
                   </Text>
@@ -635,10 +651,18 @@ const styles = StyleSheet.create({
   memberInfoCol: {
     flex: 1,
   },
+  memberNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   memberName: {
     fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.textDark,
+  },
+  verifiedTick: {
+    marginLeft: 6,
   },
   memberRole: {
     fontSize: 11.5,
