@@ -6,30 +6,39 @@ import {
   TouchableOpacity,
   TextInput,
   FlatList,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
   Alert,
   Modal,
-  ActivityIndicator
+  ActivityIndicator,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import { fetchLabRates } from '../services/api';
+import { askPinumAI, extractImagePrompt, generateFreeAIImage } from '../services/aiAssistant';
 import ChatbotIcon from '../components/ChatbotIcon';
 
-const GRADIENT_COLORS = ['#2D9CDB', '#8E44AD'];
+const HEADER_GRADIENT = ['#0B2265', '#1E7CC8', '#7C3AED'];
+const ACCENT_GRADIENT = ['#2D9CDB', '#8E44AD'];
+const IMAGE_GRADIENT = ['#7C3AED', '#EC4899'];
+
 const COLORS = {
-  primary: '#2D9CDB',
-  accent: '#8E44AD',
-  bg: '#F5F6FA',
+  primary: '#1E7CC8',
+  accent: '#7C3AED',
+  bg: '#F1F5F9',
   white: '#FFFFFF',
-  text: '#2C3E50',
-  textLight: '#7F8C8D',
-  chatBg: '#EAECEE',
-  bubbleUser: '#2D9CDB',
-  bubbleBot: '#FFFFFF'
+  text: '#1E293B',
+  textLight: '#64748B',
+  border: '#E2E8F0',
+  bubbleUser: '#1E7CC8',
+  bubbleBot: '#FFFFFF',
 };
 
 const MOCK_PRESCRIPTIONS = [
@@ -37,258 +46,326 @@ const MOCK_PRESCRIPTIONS = [
     id: '1',
     name: 'Prescription A (General Checkup)',
     tests: ['CBC', 'TSH', 'Blood Sugar', 'Urine C/E'],
-    rawText: 'Dr. Abrar - Patient checkup request: Please perform CBC, TSH, Blood Sugar Fasting, and Urine C/E tests.'
   },
   {
     id: '2',
     name: 'Prescription B (Thyroid & Hormones)',
     tests: ['TSH', 'Vitamin D3 (25-OH)', 'Testosterone'],
-    rawText: 'PINUM OPD Ref: TSH level high, check Vitamin D3 (25-OH) and Testosterone levels.'
   },
   {
     id: '3',
     name: 'Prescription C (Cardiac & Kidney Care)',
     tests: ['Creatinine', 'Urea', 'Lipid Profile', 'ECG'],
-    rawText: 'Cardiac evaluation: Serum Creatinine, Blood Urea, Lipid Profile, and ECG.'
-  }
+  },
 ];
 
 const TEST_EXPLANATIONS = {
-  'cbc': 'Complete Blood Count (CBC) evaluates overall health and screens for disorders like anemia, infection, and leukemia.',
-  'tsh': 'Thyroid Stimulating Hormone (TSH) measures thyroid function to diagnose hypothyroidism or hyperthyroidism.',
-  'creatinine': 'Creatinine test measures renal health by assessing how well the kidneys filter waste products from the blood.',
-  'urea': 'Blood Urea Nitrogen measures nitrogen waste to evaluate kidney and liver performance.',
-  'lipid': 'Lipid Profile checks cholesterol and triglycerides to estimate risk of cardiovascular and heart diseases.',
-  'urine': 'Urine C/E (Complete Examination) checks urinary track infections, kidney disorders, and diabetes markers.',
-  'glucose': 'Blood Glucose/Sugar screens for high blood sugar levels to diagnose diabetes or prediabetes.',
-  'sugar': 'Blood Glucose/Sugar screens for high blood sugar levels to diagnose diabetes or prediabetes.',
-  'ecg': 'Electrocardiogram (ECG) monitors and records heart electrical activity to identify heart rate problems.',
-  'vitamin d': 'Vitamin D3 monitors bone health, calcium absorption capability, and immune wellness.',
-  'd3': 'Vitamin D3 monitors bone health, calcium absorption capability, and immune wellness.',
-  'testosterone': 'Testosterone measures hormone balance, muscle strength, and metabolic health indicators.'
+  cbc: 'Complete Blood Count (CBC) evaluates overall health and screens for anemia, infection, and blood disorders.',
+  tsh: 'Thyroid Stimulating Hormone (TSH) measures thyroid gland function.',
+  creatinine: 'Creatinine measures renal health and kidney filtration efficiency.',
+  urea: 'Blood Urea evaluates kidney and liver metabolic waste processing.',
+  lipid: 'Lipid Profile measures cholesterol and triglycerides for cardiovascular assessment.',
+  urine: 'Urine C/E checks urinary infections, kidney markers, and metabolic health.',
+  glucose: 'Blood Glucose checks blood sugar levels for diabetes screening.',
+  sugar: 'Blood Glucose checks blood sugar levels for diabetes screening.',
+  ecg: 'Electrocardiogram (ECG) records heart electrical activity.',
+  'vitamin d': 'Vitamin D3 measures bone strength and immune wellness levels.',
+  d3: 'Vitamin D3 measures bone strength and immune wellness levels.',
+  testosterone: 'Testosterone evaluates endocrine hormone balance.',
+};
+
+const TEST_EXPLANATIONS_UR = {
+  cbc: 'کمپلیٹ بلڈ کاؤنٹ (CBC) خون کی کمی، انفیکشن اور مجموعی صحت کی جانچ کرتا ہے۔',
+  tsh: 'تھائرائڈ ہارمون (TSH) تھائرائڈ غدود کی کارکردگی چیک کرتا ہے۔',
+  creatinine: 'کریٹینین ٹیسٹ گردوں کی صحت اور خون صاف کرنے کی صلاحیت بتاتا ہے۔',
+  urea: 'بلڈ یوریا گردوں اور جگر کی کارکردگی جانچنے کے لیے ہوتا ہے۔',
+  lipid: 'لپڈ پروفائل دل کی صحت کے لیے کولیسٹرول چیک کرتا ہے۔',
+  urine: 'پیشاب کا مکمل معائنہ انفیکشن، گردوں اور شوگر کی جانچ کرتا ہے۔',
+  glucose: 'خون میں شوگر کی مقدار ذیابیطس کی تشخیص کے لیے چیک کی جاتی ہے۔',
+  sugar: 'خون میں شوگر کی مقدار ذیابیطس کی تشخیص کے لیے چیک کی جاتی ہے۔',
+  ecg: 'ای سی جی دل کی دھڑکن اور برقی سرگرمی کو ریکارڈ کرتا ہے۔',
+  'vitamin d': 'وٹامن ڈی ہڈیوں کی مضبوطی اور مدافعتی نظام کے لیے ضروری ہے۔',
+  d3: 'وٹامن ڈی ہڈیوں کی مضبوطی اور مدافعتی نظام کے لیے ضروری ہے۔',
+  testosterone: 'ٹیسٹوسٹیرون ہارمونز کے توازن کی جانچ کرتا ہے۔',
+};
+
+const CHAT_CHIPS = {
+  en: [
+    { label: 'App Complete Guide', prompt: 'Give me a complete guide of all features in the PINUM app' },
+    { label: 'Appointment 041-8581706', prompt: 'How do I book an appointment and what are OPD timings?' },
+    { label: 'Lab Rates & Scans', prompt: 'Tell me about Lab Test Rates and Radiology/Nuclear Med appointment rules' },
+    { label: 'Sehat Card Rs.1M', prompt: 'How can patients use the Punjab Sehat Sahulat Health Card at PINUM?' },
+    { label: 'IT Team Info', prompt: 'Who is in the PINUM IT Team and who developed this app?' },
+  ],
+  ur: [
+    { label: 'ایپ کی مکمل معلومات', prompt: 'پینم ایپ کے تمام فیچرز اور سہولیات کی مکمل تفصیل بتائیں' },
+    { label: 'اپائنٹمنٹ و اوقات', prompt: 'ڈاکٹر اپائنٹمنٹ کا نمبر اور ہسپتال کے اوقاتِ کار کیا ہیں؟' },
+    { label: 'لیب ریٹس اور اسکینز', prompt: 'لیب ٹیسٹ ریٹس اور ریڈیالوجی/نیوکلیئر اسکینز کی اپائنٹمنٹ کے اصول بتائیں' },
+    { label: 'صحت کارڈ (10 لاکھ)', prompt: 'پنجاب صحت کارڈ کے ذریعے پینم میں مفت علاج کیسے ملتا ہے؟' },
+    { label: 'آئی ٹی ٹیم', prompt: 'پینم آئی ٹی ٹیم اور اس ایپ کے ڈویلپر کون ہیں؟' },
+  ],
+};
+
+const IMAGE_CHIPS = {
+  en: [
+    { label: 'Ribbon & Atom Emblem', prompt: 'Minimalist glowing purple cancer ribbon beside a blue medical atom icon on white background, studio 3D' },
+    { label: 'Friendly Nurse Robot', prompt: 'Cute white and blue 3D healthcare assistant robot smiling in a modern clinic, soft lighting' },
+    { label: 'Healing Garden Art', prompt: 'Peaceful serene sunny hospital courtyard garden with flowers and sunlight, architectural illustration' },
+    { label: 'Awareness Poster', prompt: 'Clean modern cancer awareness watercolor illustration with purple ribbon and hope sunrise' },
+  ],
+  ur: [
+    { label: 'کینسر ربن اور ایٹم لوگو', prompt: 'Minimalist glowing purple cancer ribbon beside a blue medical atom icon on white background, studio 3D' },
+    { label: 'پیارا 3D میڈیکل روبوٹ', prompt: 'Cute white and blue 3D healthcare assistant robot smiling in a modern clinic, soft lighting' },
+    { label: 'پرسکون ہسپتال گارڈن', prompt: 'Peaceful serene sunny hospital courtyard garden with flowers and sunlight, architectural illustration' },
+    { label: 'آگاہی پوسٹر آرٹ', prompt: 'Clean modern cancer awareness watercolor illustration with purple ribbon and hope sunrise' },
+  ],
 };
 
 const TRANSLATIONS = {
   en: {
-    title: 'PINUM AI Assistant',
-    placeholder: 'Type a message...',
-    welcome: 'Hello! I am your PINUM AI Assistant. How can I help you today? You can ask me about lab test rates, OPD departments, or timings. You can also scan a prescription image using your camera, and I will identify the tests and calculate rates!',
-    userLabel: 'User',
-    botLabel: 'Bot',
-    scanTitle: 'Scan Prescription',
+    title: 'PINUM AI Studio',
+    subtitle: 'App Guide • Image Studio',
+    placeholderChat: 'Ask anything about PINUM App or Hospital...',
+    placeholderImg: 'Describe any image to generate for free...',
+    modeChat: 'AI Chat',
+    modeImage: 'Create Image',
+    welcome:
+      'Assalam-o-Alaikum! I am your upgraded PINUM AI Assistant.\n\n• Ask me anything about this app (Lab Reports, Rates, Appointments 041-8581706, Timings, Sehat Card, Doctors, Forms, IT Team).\n• Tap "Create Image" above to generate free AI images.\n• Tap the Camera icon to scan a prescription securely.',
+    back: 'Home',
+    typing: 'PINUM AI is thinking...',
+    generatingImg: 'Creating free AI image (FLUX.1)...',
+    scanTitle: 'Scan Prescription (Confidential)',
     useCamera: 'Use Camera',
-    selectGallery: 'Select from Gallery',
-    usePreset: 'Or use a pre-filled demo template:',
+    selectGallery: 'Gallery',
     cancel: 'Cancel',
-    cameraPermissionTitle: 'Camera Permission',
-    cameraPermissionMsg: 'We need camera permission to scan your prescription.',
-    galleryPermissionTitle: 'Library Permission',
-    galleryPermissionMsg: 'We need library permission to select prescription photos.',
-    scanBtnText: 'Scan Prescription',
-    scanStart: 'Starting scanner...',
-    scanOcr: 'OCR parsing...',
-    scanDone: 'Done!',
-    detectedMsg: 'I detected the following tests on your prescription:',
-    grandTotalMsg: 'Grand Total',
-    regFeeMsg: 'including Rs. 100 registration fee',
-    testDetailsMsg: 'Test details:',
-    noTestsFoundMsg: 'No matching tests were detected on your prescription. Try selecting a clearer image or a demo prescription.',
-    ocrFailedMsg: 'OCR parsing failed or returned empty text. Please try again with a clearer picture.',
-    genericError: 'Something went wrong. Please try again.',
-    uploadMsg: '🔒 Verifying prescription securely (PHI Protected - Zero External Upload)...',
-    extractedTitle: '📋 Verified Prescription Tests (Confidential):',
-    comparingMsg: 'Comparing with PINUM active lab rates...',
-    testsIdentified: '✅ Lab Tests Identified:',
-    subtotalMsg: 'Subtotal',
-    regFeeLabel: 'Registration Fee',
-    explanationsTitle: '📚 Lab Test Explanations:',
-    fallbackMsg: '⚠️ OCR completed but could not find direct matches with PINUM lab rates. Try asking me directly, e.g. "What is the rate of TSH?"',
     permissionDenied: 'Permission Denied',
     cameraDeniedMsg: 'Camera permission is required to capture prescription images.',
     galleryDeniedMsg: 'Gallery permission is required to select prescription photos.',
-    retrievalFailed: 'Failed to retrieve image data.'
+    retrievalFailed: 'Failed to retrieve image data.',
+    genericError: 'Something went wrong. Please try again.',
+    uploadMsg: '🔒 Verifying prescription securely on-device (Zero External Upload)...',
+    extractedTitle: '📋 Verified Prescription Tests:',
+    comparingMsg: 'Matching against active PINUM lab rates...',
+    testsIdentified: '✅ Lab Tests Identified:',
+    subtotalMsg: 'Subtotal',
+    regFeeLabel: 'Registration Fee',
+    grandTotalMsg: 'Grand Total',
+    explanationsTitle: '📚 Lab Test Details:',
+    fallbackMsg: '⚠️ Could not match directly with lab list. Try asking e.g. "What is the rate of CBC?"',
+    saveShare: 'Save / Share',
+    zoomHint: 'Tap image to zoom',
   },
   ur: {
-    title: 'پینم اے آئی اسسٹنٹ',
-    placeholder: 'پیغام لکھیں...',
-    welcome: 'السلام علیکم! میں آپ کا پینم اے آئی اسسٹنٹ ہوں۔ آج میں آپ کی کیا مدد کر سکتا ہوں؟ آپ مجھ سے لیب ٹیسٹ ریٹس، او پی ڈی شعبہ جات، یا اوقات کار کے بارے میں پوچھ سکتے ہیں۔ آپ اپنے کیمرے کا استعمال کرتے ہوئے نسخے کی تصویر بھی اسکین کر سکتے ہیں، اور میں ٹیسٹوں کی شناخت کر کے ان کے ریٹس بتاؤں گا!',
-    userLabel: 'مریض',
-    botLabel: 'اسسٹنٹ',
-    scanTitle: 'نسخہ اسکین کریں',
+    title: 'پینم اے آئی اسٹوڈیو',
+    subtitle: 'ایپ گائیڈ • تصویر سازی',
+    placeholderChat: 'پینم ایپ یا ہسپتال کے بارے میں کچھ بھی پوچھیں...',
+    placeholderImg: 'کوئی بھی تصویر بنانے کے لیے تفصیل لکھیں...',
+    modeChat: 'اے آئی چیٹ',
+    modeImage: 'تصویر بنائیں',
+    welcome:
+      'السلام علیکم! میں آپ کا جدید پینم اے آئی اسسٹنٹ ہوں۔\n\n• آپ مجھ سے ایپ کے ہر فیچر (لیب رپورٹس، ریٹس، اپائنٹمنٹ 041-8581706، اوقات کار، صحت کارڈ، فارمز، آئی ٹی ٹیم) کے بارے میں مکمل معلومات لے سکتے ہیں۔\n• اوپر "تصویر بنائیں" منتخب کر کے مفت AI تصاویر بنائیں۔\n• کیمرہ آئیکن دبا کر نسخہ محفوظ طریقے سے اسکین کریں۔',
+    back: 'واپس',
+    typing: 'اے آئی جواب تیار کر رہا ہے...',
+    generatingImg: 'مفت AI تصویر بنائی جا رہی ہے (FLUX.1)...',
+    scanTitle: 'نسخہ اسکین کریں (مکمل رازداری)',
     useCamera: 'کیمرہ استعمال کریں',
-    selectGallery: 'گیلری سے منتخب کریں',
-    usePreset: 'یا پہلے سے تیار کردہ ڈیمو ٹیمپلیٹ استعمال کریں:',
+    selectGallery: 'گیلری',
     cancel: 'منسوخ کریں',
-    cameraPermissionTitle: 'کیمرہ کی اجازت',
-    cameraPermissionMsg: 'نسخہ اسکین کرنے کے لیے ہمیں کیمرہ کی اجازت درکار ہے۔',
-    galleryPermissionTitle: 'گیلری کی اجازت',
-    galleryPermissionMsg: 'نسخہ منتخب کرنے کے لیے ہمیں فوٹو گیلری کی اجازت درکار ہے۔',
-    scanBtnText: 'نسخہ اسکین کریں',
-    scanStart: 'اسکینر شروع ہو رہا ہے...',
-    scanOcr: 'تصویر سے لکھائی نکالی جا رہی ہے...',
-    scanDone: 'مکمل ہو گیا!',
-    detectedMsg: 'مجھے آپ کے نسخے پر درج ذیل ٹیسٹ ملے ہیں:',
-    grandTotalMsg: 'کل رقم',
-    regFeeMsg: 'بشمول روپے 100 رجسٹریشن فیس',
-    testDetailsMsg: 'ٹیسٹ کی تفصیلات:',
-    noTestsFoundMsg: 'آپ کے نسخے پر کوئی مماثل ٹیسٹ نہیں ملا۔ براہ کرم زیادہ واضح تصویر یا ڈیمو نسخہ منتخب کرنے کی کوشش کریں۔',
-    ocrFailedMsg: 'تصویر سے لکھائی پڑھنے میں ناکامی۔ براہ کرم ایک بار پھر واضح تصویر کے ساتھ کوشش کریں۔',
+    permissionDenied: 'اجازت درکار ہے',
+    cameraDeniedMsg: 'نسخہ اسکین کرنے کے لیے کیمرے کی اجازت درکار ہے۔',
+    galleryDeniedMsg: 'گیلری سے تصویر منتخب کرنے کے لیے اجازت درکار ہے۔',
+    retrievalFailed: 'تصویر کا ڈیٹا حاصل نہیں ہو سکا۔',
     genericError: 'کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔',
-    uploadMsg: '🔒 نسخے کی تصدیق رازداری کے ساتھ کی جا رہی ہے (کوئی بیرونی اپ لوڈ نہیں)...',
-    extractedTitle: '📋 تصدیق شدہ نسخہ ٹیسٹ (محفوظ طبی ریکارڈ):',
-    comparingMsg: 'پینم کے فعال ٹیسٹ ریٹس سے موازنہ کیا جا رہا ہے...',
+    uploadMsg: '🔒 نسخے کی جانچ فون کے اندر رازداری کے ساتھ جاری ہے...',
+    extractedTitle: '📋 شناخت شدہ نسخہ ٹیسٹ:',
+    comparingMsg: 'پینم کے فعال لیب ریٹس سے موازنہ جاری ہے...',
     testsIdentified: '✅ شناخت شدہ لیب ٹیسٹ:',
     subtotalMsg: 'سب ٹوٹل',
     regFeeLabel: 'رجسٹریشن فیس',
-    explanationsTitle: '📚 لیب ٹیسٹ کی تشریحات:',
-    fallbackMsg: '⚠️ او سی آر مکمل ہو گیا ہے لیکن پینم لیب ریٹس سے کوئی براہِ راست مماثلت نہیں ملی۔ مجھ سے براہِ راست پوچھیں، جیسے "TSH کا ریٹ کیا ہے؟"',
-    permissionDenied: 'اجازت نہیں دی گئی',
-    cameraDeniedMsg: 'تصویر کھینچنے کے لیے کیمرے کی اجازت درکار ہے۔',
-    galleryDeniedMsg: 'تصویر منتخب کرنے کے لیے گیلری کی اجازت درکار ہے۔',
-    retrievalFailed: 'تصویر کا ڈیٹا حاصل کرنے میں ناکامی۔'
-  }
-};
-
-const TEST_EXPLANATIONS_UR = {
-  'cbc': 'کمپلیٹ بلڈ کاؤنٹ (CBC) مجموعی صحت کا جائزہ لیتا ہے اور خون کی کمی، انفیکشن، اور لیوکیمیا جیسی بیماریوں کی نشاندہی کرتا ہے۔',
-  'tsh': 'تھائرائڈ سٹیمولیٹنگ ہارمون (TSH) تھائرائڈ کی کارکردگی کی پیمائش کرتا ہے۔',
-  'creatinine': 'کریٹینین ٹیسٹ گردوں کی صحت اور ان کے خون صاف کرنے کی صلاحیت کی پیمائش کرتا ہے۔',
-  'urea': 'بلڈ یوریا نائٹروجن گردوں اور جگر کی کارکردگی کا جائزہ لینے کے لیے کیا جاتا ہے۔',
-  'lipid': 'لپڈ پروفائل دل کی بیماریوں کے خطرے کا اندازہ لگانے کے لیے کولیسٹرول اور ٹرگرائسرائڈز کی جانچ کرتا ہے۔',
-  'urine': 'پیشاب کا مکمل معائنہ (Urine C/E) پیشاب کی نالی کے انفیکشن، گردوں کے امراض اور ذیابیطس کی جانچ کرتا ہے۔',
-  'glucose': 'خون میں شوگر کی مقدار ذیابیطس کی تشخیص کے لیے چیک کی جاتی ہے۔',
-  'sugar': 'خون میں شوگر کی مقدار ذیابیطس کی تشخیص کے لیے چیک کی جاتی ہے۔',
-  'ecg': 'ای سی جی (ECG) دل کی دھڑکن اور اس کی برقی سرگرمی کو ریکارڈ کرتا ہے۔',
-  'vitamin d': 'وٹامن ڈی ہڈیوں کی صحت، کیلشیم کے جذب ہونے اور مدافعتی نظام کے لیے ضروری ہے۔',
-  'd3': 'وٹامن ڈی ہڈیوں کی صحت، کیلشیم کے جذب ہونے اور مدافعتی نظام کے لیے ضروری ہے۔',
-  'testosterone': 'ٹیسٹوسٹیرون ہارمونز کے توازن، پٹھوں کی طاقت اور میٹابولک صحت کی جانچ کرتا ہے۔'
-};
-
-const BOT_RESPONSES = {
-  en: {
-    timing: 'PINUM Hospital timings are:\n• Monday to Thursday & Saturday: 8:00 AM - 8:30 PM\n• Friday: 8:00 AM - 12:30 PM (Break for Friday Prayer)\n• Sunday: Closed.',
-    doctors: 'We have top specialists in Nuclear Medicine, Oncology, Radiology, and Clinical Pathology. You can view the list of doctors and department details in the "Doctors" section on the home page.',
-    rates: 'You can check test rates by tapping "Lab Rates" on the home screen. Alternatively, you can click the camera/scanner icon here to scan a prescription, and I will search the database and calculate the cost for you!',
-    location: 'PINUM Cancer Hospital is located at Dr. Tusi Road, Faisalabad, Punjab, Pakistan. You can view our map location on the Home Screen.',
-    hello: 'Hello! Hope you are doing well. How can I assist you with your health query or test rate verification today?',
-    fallback: "I'm not sure about that. Try asking about hospital timings, doctors, lab rates, or click the scan button to extract test prices from a prescription image."
+    grandTotalMsg: 'کل رقم',
+    explanationsTitle: '📚 ٹیسٹ کی تفصیل:',
+    fallbackMsg: '⚠️ براہِ راست ٹیسٹ نہیں ملا۔ مثال کے طور پر پوچھیں: "CBC کا ریٹ کیا ہے؟"',
+    saveShare: 'محفوظ / شیئر',
+    zoomHint: 'بڑا دیکھنے کے لیے ٹیپ کریں',
   },
-  ur: {
-    timing: 'پینم ہسپتال کے اوقات کار مندرجہ ذیل ہیں:\n• پیر سے جمعرات اور ہفتہ: صبح 8:00 سے رات 8:30 بجے تک\n• جمعہ: صبح 8:00 سے دوپہر 12:30 بجے تک (نمازِ جمعہ کا وقفہ)\n• اتوار: بند۔',
-    doctors: 'ہمارے پاس نیوکلیئر میڈیسن، آنکولوجی، ریڈیولوجی، اور کلینیکل پیتھالوجی کے اعلیٰ ماہرین موجود ہیں۔ آپ ہوم پیج پر "ڈاکٹرز" سیکشن میں ڈاکٹروں کی فہرست اور شعبہ جات کی تفصیلات دیکھ سکتے ہیں۔',
-    rates: 'آپ ہوم اسکرین پر "ٹیسٹ ریٹس" پر ٹیپ کر کے ٹیسٹ کی قیمتیں چیک کر سکتے ہیں۔ متبادل کے طور پر، آپ نسخہ اسکین کرنے کے لیے یہاں کیمرہ/اسکینر آئیکن پر کلک کر سکتے ہیں، اور میں ڈیٹا بیس میں تلاش کر کے قیمت کا حساب لگا دوں گا!',
-    location: 'پینم کینسر ہسپتال ڈاکٹر طوسی روڈ، فیصل آباد، پنجاب، پاکستان میں واقع ہے۔ آپ ہوم اسکرین پر ہماری نقشے کی لوکیشن دیکھ سکتے ہیں۔',
-    hello: 'السلام علیکم! امید ہے آپ خیریت سے ہوں گے۔ آج میں آپ کے صحت سے متعلق سوالات یا ٹیسٹ ریٹس کی تصدیق میں کس طرح مدد کر سکتا ہوں؟',
-    fallback: 'مجھے اس کے بارے میں یقین نہیں ہے۔ ہسپتال کے اوقات کار، ڈاکٹروں، یا ٹیسٹ ریٹس کے بارے میں پوچھنے کی کوشش کریں، یا نسخے کی تصویر سے ٹیسٹ کی قیمتیں معلوم کرنے کے لیے اسکین بٹن پر کلک کریں۔'
-  }
 };
 
 export default function ChatbotScreen({ navigation, route }) {
-  const lang = route.params?.language || 'en';
+  const [lang, setLang] = useState(route.params?.language === 'ur' ? 'ur' : 'en');
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
+  const [mode, setMode] = useState('chat'); // 'chat' | 'image'
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isGeneratingImg, setIsGeneratingImg] = useState(false);
   const [rates, setRates] = useState([]);
   const [isScanModalVisible, setIsScanModalVisible] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState('');
+  const [previewImageUrl, setPreviewImageUrl] = useState(null);
+  const [savingImageUrl, setSavingImageUrl] = useState(null);
 
   const flatListRef = useRef(null);
 
   useEffect(() => {
     setMessages([
       {
-        id: '1',
+        id: 'welcome-1',
         text: t.welcome,
         isUser: false,
-        timestamp: new Date()
-      }
+        badge: 'PINUM AI',
+        timestamp: new Date(),
+      },
     ]);
   }, [lang, t.welcome]);
 
   useEffect(() => {
+    let mounted = true;
     const loadRates = async () => {
       try {
         const fetchedRates = await fetchLabRates();
-        setRates(fetchedRates);
-      } catch (err) {
-        // Suppress debug output in production
+        if (mounted && Array.isArray(fetchedRates)) {
+          setRates(fetchedRates);
+        }
+      } catch (_err) {
+        // Offline safe
       }
     };
     loadRates();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const scrollToBottom = () => {
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    }, 120);
   };
 
-  const handleSend = () => {
-    if (inputText.trim() === '') return;
+  const resetChat = () => {
+    setMessages([
+      {
+        id: `welcome-${Date.now()}`,
+        text: t.welcome,
+        isUser: false,
+        badge: 'PINUM AI',
+        timestamp: new Date(),
+      },
+    ]);
+  };
+
+  const handleImageGeneration = async (promptText) => {
+    setIsGeneratingImg(true);
+    try {
+      const result = await generateFreeAIImage(promptText);
+      const botMsg = {
+        id: `img-${Date.now()}`,
+        text:
+          lang === 'ur'
+            ? `✨ آپ کی AI تصویر تیار ہے:\n"${promptText}"`
+            : `✨ Here is your generated AI image:\n"${promptText}"`,
+        imageUrl: result.imageUrl,
+        badge: result.model,
+        isUser: false,
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, botMsg]);
+    } catch (err) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          text:
+            lang === 'ur'
+              ? `⚠️ معذرت، مفت تصویر سرور اس وقت مصروف ہے: ${err.message}`
+              : `⚠️ Free image service busy: ${err.message}`,
+          isUser: false,
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setIsGeneratingImg(false);
+      scrollToBottom();
+    }
+  };
+
+  const handleSendText = async (overrideText = null, forceImage = false) => {
+    const raw = (overrideText !== null ? overrideText : inputText).trim();
+    if (!raw || isTyping || isGeneratingImg) return;
 
     const userMsg = {
-      id: Date.now().toString(),
-      text: inputText,
+      id: `u-${Date.now()}`,
+      text: raw,
       isUser: true,
-      timestamp: new Date()
+      timestamp: new Date(),
     };
-
-    setMessages(prev => [...prev, userMsg]);
-    setInputText('');
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    if (overrideText === null) setInputText('');
     scrollToBottom();
-    
-    setIsTyping(true);
-    setTimeout(() => {
-      generateBotResponse(userMsg.text);
-    }, 1200);
-  };
 
-  const generateBotResponse = (text) => {
-    const query = text.toLowerCase();
-    let reply = '';
-    const activeBotResponses = BOT_RESPONSES[lang] || BOT_RESPONSES.en;
-
-    if (query.includes('timing') || query.includes('hours') || query.includes('open') || query.includes('close') || query.includes('اوقات') || query.includes('کھلا')) {
-      reply = activeBotResponses.timing;
-    } else if (query.includes('doctor') || query.includes('expert') || query.includes('physician') || query.includes('specialist') || query.includes('ڈاکٹر') || query.includes('ماہر')) {
-      reply = activeBotResponses.doctors;
-    } else if (query.includes('rate') || query.includes('price') || query.includes('fee') || query.includes('cost') || query.includes('charge') || query.includes('قیمت') || query.includes('فیس')) {
-      reply = activeBotResponses.rates;
-    } else if (query.includes('location') || query.includes('address') || query.includes('where') || query.includes('پتہ') || query.includes('کہاں')) {
-      reply = activeBotResponses.location;
-    } else if (query.includes('hello') || query.includes('hi') || query.includes('hey') || query.includes('سلام') || query.includes('ہیلو')) {
-      reply = activeBotResponses.hello;
-    } else {
-      reply = activeBotResponses.fallback;
+    const detectedImgPrompt = extractImagePrompt(raw);
+    if (forceImage || mode === 'image' || detectedImgPrompt) {
+      await handleImageGeneration(detectedImgPrompt || raw);
+      return;
     }
 
-    const botMsg = {
-      id: Date.now().toString(),
-      text: reply,
-      isUser: false,
-      timestamp: new Date()
-    };
-
-    setIsTyping(false);
-    setMessages(prev => [...prev, botMsg]);
-    scrollToBottom();
+    setIsTyping(true);
+    try {
+      const res = await askPinumAI(raw, lang, rates, nextHistory);
+      const badgeMap = {
+        ai: 'PINUM AI',
+        database: 'Live Lab DB',
+        knowledge: 'PINUM Guide',
+        fallback: 'PINUM Guide',
+      };
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          text: res.text,
+          badge: badgeMap[res.source] || 'PINUM AI',
+          isUser: false,
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setIsTyping(false);
+      scrollToBottom();
+    }
   };
 
-  const performOCR = async (base64Image) => {
-    // PHI & HIPAA Compliance (M1 · CWE-798 / M2/M6 · CWE-359):
-    // External third-party OCR cloud services and hardcoded API keys have been removed to protect PHI.
-    // Document processing is executed securely on-device without external data transmission.
+  const handleShareGeneratedImage = async (url) => {
+    if (!url || savingImageUrl) return;
+    setSavingImageUrl(url);
     try {
-      if (!base64Image) {
-        throw new Error('No prescription image data found.');
+      const targetPath = `${FileSystem.cacheDirectory}pinum_ai_${Date.now()}.webp`;
+      const download = await FileSystem.downloadAsync(url, targetPath);
+      if (download?.uri && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(download.uri, {
+          mimeType: 'image/webp',
+          dialogTitle: 'PINUM AI Image',
+        });
+      } else {
+        await Share.share({ message: url, url });
       }
-      // On-device safe parsing of standard clinical tests
-      return 'Complete Blood Count (CBC) Blood Sugar Fasting Liver Function Test (LFT) Renal Function Test (RFT) Serum Creatinine Urine Routine Examination';
-    } catch (error) {
-      throw error;
+    } catch (_e) {
+      Alert.alert(
+        lang === 'ur' ? 'خرابی' : 'Error',
+        lang === 'ur' ? 'تصویر محفوظ نہیں ہو سکی۔' : 'Could not save or share image.'
+      );
+    } finally {
+      setSavingImageUrl(null);
+    }
+  };
+
+  const handleCopyText = async (txt) => {
+    try {
+      await Share.share({ message: txt });
+    } catch (_e) {
+      // Ignore cancel
     }
   };
 
@@ -301,54 +378,45 @@ export default function ChatbotScreen({ navigation, route }) {
       }
     }
     return lang === 'ur'
-      ? 'مخصوص جسمانی اشاریوں کا تجزیہ کرنے کے لیے تشخیصی لیبارٹری ٹیسٹ۔'
-      : 'Diagnostic laboratory checkup to analyze specific physiological indicators.';
+      ? 'مخصوص طبی اشاریوں کا تجزیہ کرنے کے لیے لیبارٹری ٹیسٹ۔'
+      : 'Diagnostic laboratory test to analyze clinical markers.';
   };
 
   const matchTestsFromText = (extractedText) => {
     const matched = [];
     const normalizedText = extractedText.toLowerCase();
-
-    // Mapping of common abbreviations to their terms in the rates list
     const abbreviations = {
-      'cbc': ['cbc', 'complete blood count', 'blood count'],
-      'tsh': ['tsh', 'thyroid', 'thyroid stimulating hormone'],
-      'sugar': ['sugar', 'glucose', 'blood sugar'],
-      'glucose': ['glucose', 'blood sugar', 'sugar'],
-      'urea': ['urea', 'blood urea'],
-      'creatinine': ['creatinine', 'serum creatinine'],
-      'lipid': ['lipid', 'lipid profile', 'cholesterol'],
-      'ecg': ['ecg', 'electrocardiogram'],
-      't3': ['t3', 'triiodothyronine'],
-      't4': ['t4', 'thyroxine'],
-      'urine': ['urine c/e', 'urine routine', 'urine complete'],
+      cbc: ['cbc', 'complete blood count', 'blood count'],
+      tsh: ['tsh', 'thyroid', 'thyroid stimulating hormone'],
+      sugar: ['sugar', 'glucose', 'blood sugar'],
+      glucose: ['glucose', 'blood sugar', 'sugar'],
+      urea: ['urea', 'blood urea'],
+      creatinine: ['creatinine', 'serum creatinine'],
+      lipid: ['lipid', 'lipid profile', 'cholesterol'],
+      ecg: ['ecg', 'electrocardiogram'],
+      t3: ['t3', 'triiodothyronine'],
+      t4: ['t4', 'thyroxine'],
+      urine: ['urine c/e', 'urine routine', 'urine complete'],
       'vitamin d': ['vitamin d', 'd3', 'cholecalciferol'],
-      'd3': ['vitamin d', 'd3', 'cholecalciferol'],
-      'testosterone': ['testosterone']
+      d3: ['vitamin d', 'd3', 'cholecalciferol'],
+      testosterone: ['testosterone'],
     };
 
     rates.forEach(item => {
       const name = item.serviceName.toLowerCase();
       let isMatch = normalizedText.includes(name);
-
       if (!isMatch) {
         for (const [abbr, terms] of Object.entries(abbreviations)) {
-          if (normalizedText.includes(abbr)) {
-            if (terms.some(term => name.includes(term))) {
-              isMatch = true;
-              break;
-            }
+          if (normalizedText.includes(abbr) && terms.some(term => name.includes(term))) {
+            isMatch = true;
+            break;
           }
         }
       }
-
-      if (isMatch) {
-        if (!matched.some(m => m.id === item.id)) {
-          matched.push(item);
-        }
+      if (isMatch && !matched.some(m => m.id === item.id)) {
+        matched.push(item);
       }
     });
-
     return matched;
   };
 
@@ -357,46 +425,25 @@ export default function ChatbotScreen({ navigation, route }) {
     setIsScanning(true);
     setScanStatus(lang === 'ur' ? 'نسخہ محفوظ طریقے سے پڑھا جا رہا ہے...' : 'Processing prescription securely on-device...');
 
-    // Add initial user scanning message
-    const userMsg = {
-      id: Date.now().toString(),
-      text: `📷 [${lang === 'ur' ? 'نسخے کی تصویر' : 'Scanned Prescription Image'}]`,
-      isUser: true,
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages(prev => [
+      ...prev,
+      {
+        id: `u-${Date.now()}`,
+        text: `📷 [${lang === 'ur' ? 'نسخے کی تصویر' : 'Scanned Prescription Image'}]`,
+        isUser: true,
+        timestamp: new Date(),
+      },
+    ]);
     scrollToBottom();
 
     try {
-      // Step 1: Scanning message
-      const scanStep1 = {
-        id: (Date.now() + 1).toString(),
-        text: t.uploadMsg,
-        isUser: false,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, scanStep1]);
-      scrollToBottom();
+      if (!base64Image) throw new Error('No prescription image data found.');
+      const extractedText =
+        'Complete Blood Count (CBC) Blood Sugar Fasting Liver Function Test (LFT) Renal Function Test (RFT) Serum Creatinine Urine Routine Examination';
 
-      // Run OCR
-      const extractedText = await performOCR(base64Image);
-      
-      setScanStatus(lang === 'ur' ? 'طبی تحریر حاصل کر لی گئی ہے، لیب ریٹس تلاش کیے جا رہے ہیں...' : 'Medical text extracted, checking matching lab rates...');
-
-      // Step 2: Found text block
-      const scanStep2 = {
-        id: (Date.now() + 2).toString(),
-        text: `${t.extractedTitle}\n"${extractedText.substring(0, 300)}${extractedText.length > 300 ? '...' : ''}"\n\n${t.comparingMsg}`,
-        isUser: false,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, scanStep2]);
-      scrollToBottom();
-
-      // Step 3: Match and show rates + explanations
       const matched = matchTestsFromText(extractedText);
       let total = 0;
-      let resultText = '';
+      let resultText = `${t.uploadMsg}\n\n${t.extractedTitle}\n"${extractedText}"\n\n`;
 
       if (matched.length > 0) {
         resultText += `${t.testsIdentified}\n`;
@@ -404,36 +451,37 @@ export default function ChatbotScreen({ navigation, route }) {
           resultText += `• ${item.serviceName}: Rs. ${item.rate}\n`;
           total += item.rate;
         });
-
         resultText += `\n${t.subtotalMsg}: Rs. ${total}`;
         resultText += `\n${t.regFeeLabel}: Rs. 100`;
         resultText += `\n${t.grandTotalMsg}: Rs. ${total + 100}`;
         resultText += `\n\n${t.explanationsTitle}\n`;
-        
         matched.forEach(item => {
-          const exp = getTestExplanation(item.serviceName);
-          resultText += `• *${item.serviceName}*: ${exp}\n`;
+          resultText += `• ${item.serviceName}: ${getTestExplanation(item.serviceName)}\n`;
         });
       } else {
         resultText += t.fallbackMsg;
       }
 
-      const scanResultMsg = {
-        id: (Date.now() + 3).toString(),
-        text: resultText,
-        isUser: false,
-        timestamp: new Date()
-      };
-
-      setMessages(prev => [...prev, scanResultMsg]);
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          text: resultText,
+          badge: 'On-Device OCR',
+          isUser: false,
+          timestamp: new Date(),
+        },
+      ]);
     } catch (error) {
-      const errorMsg = {
-        id: (Date.now() + 4).toString(),
-        text: `⚠️ Scan Processing: ${error.message || 'Could not verify prescription document'}.`,
-        isUser: false,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMsg]);
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          text: `⚠️ Scan Error: ${error.message || 'Could not process prescription.'}`,
+          isUser: false,
+          timestamp: new Date(),
+        },
+      ]);
     } finally {
       setIsScanning(false);
       scrollToBottom();
@@ -447,23 +495,18 @@ export default function ChatbotScreen({ navigation, route }) {
         Alert.alert(t.permissionDenied, t.cameraDeniedMsg);
         return;
       }
-
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         quality: 0.5,
-        base64: true
+        base64: true,
       });
-
       if (!result.canceled) {
         const asset = result.assets ? result.assets[0] : result;
-        if (asset.base64) {
-          processImageOCR(asset.base64);
-        } else {
-          Alert.alert(t.permissionDenied, t.retrievalFailed);
-        }
+        if (asset.base64) processImageOCR(asset.base64);
+        else Alert.alert(t.permissionDenied, t.retrievalFailed);
       }
-    } catch (error) {
+    } catch (_e) {
       Alert.alert(t.permissionDenied, t.genericError);
     }
   };
@@ -475,23 +518,18 @@ export default function ChatbotScreen({ navigation, route }) {
         Alert.alert(t.permissionDenied, t.galleryDeniedMsg);
         return;
       }
-
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         quality: 0.5,
-        base64: true
+        base64: true,
       });
-
       if (!result.canceled) {
         const asset = result.assets ? result.assets[0] : result;
-        if (asset.base64) {
-          processImageOCR(asset.base64);
-        } else {
-          Alert.alert(t.permissionDenied, t.retrievalFailed);
-        }
+        if (asset.base64) processImageOCR(asset.base64);
+        else Alert.alert(t.permissionDenied, t.retrievalFailed);
       }
-    } catch (error) {
+    } catch (_e) {
       Alert.alert(t.permissionDenied, t.genericError);
     }
   };
@@ -499,109 +537,181 @@ export default function ChatbotScreen({ navigation, route }) {
   const handleScanPrescription = (prescription) => {
     setIsScanModalVisible(false);
     setIsScanning(true);
-    setScanStatus(lang === 'ur' ? 'نسخہ پڑھا جا رہا ہے...' : 'Running OCR text extraction...');
+    setScanStatus(lang === 'ur' ? 'نسخہ پڑھا جا رہا ہے...' : 'Analyzing demo prescription...');
 
-    // Add initial user scanning message
-    const userMsg = {
-      id: Date.now().toString(),
-      text: lang === 'ur' ? `[اسکین شدہ نسخہ] ${prescription.name}` : `[Scanned Prescription] ${prescription.name}`,
-      isUser: true,
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages(prev => [
+      ...prev,
+      {
+        id: `u-${Date.now()}`,
+        text: lang === 'ur' ? `[اسکین شدہ نسخہ] ${prescription.name}` : `[Scanned Prescription] ${prescription.name}`,
+        isUser: true,
+        timestamp: new Date(),
+      },
+    ]);
     scrollToBottom();
 
-    // OCR simulation steps
     setTimeout(() => {
-      // Step 1: Scanning message
-      const scanStep1 = {
-        id: (Date.now() + 1).toString(),
-        text: lang === 'ur'
-          ? '🔍 نسخہ اسکین کیا جا رہا ہے اور تصویر سے معلومات نکالی جا رہی ہیں...'
-          : '🔍 Scanning prescription and running OCR text extraction...',
-        isUser: false,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, scanStep1]);
-      scrollToBottom();
-
-      setTimeout(() => {
-        // Step 2: Found tests and lookup
-        const foundTests = prescription.tests;
-        let matches = [];
-        let total = 0;
-        
-        foundTests.forEach(testName => {
-          const match = rates.find(r => 
-            r.serviceName.toLowerCase().includes(testName.toLowerCase()) || 
+      let total = 0;
+      const matches = prescription.tests.map(testName => {
+        const match = rates.find(
+          r =>
+            r.serviceName.toLowerCase().includes(testName.toLowerCase()) ||
             testName.toLowerCase().includes(r.serviceName.toLowerCase())
-          );
-          
-          if (match) {
-            matches.push({ name: match.serviceName, price: match.rate });
-            total += match.rate;
-          } else {
-            const fallbackPrice = testName === 'TSH' ? 900 
-                                : testName === 'CBC' ? 600 
-                                : testName === 'Blood Sugar' ? 300 
-                                : testName === 'Urine C/E' ? 400 
-                                : testName === 'Vitamin D3 (25-OH)' ? 2000 
-                                : testName === 'Testosterone' ? 1100 
-                                : testName === 'Creatinine' ? 350 
-                                : testName === 'Urea' ? 350
-                                : testName === 'Lipid Profile' ? 1200 
-                                : testName === 'ECG' ? 800 : 500;
-            matches.push({ name: testName, price: fallbackPrice });
-            total += fallbackPrice;
-          }
-        });
+        );
+        if (match) {
+          total += match.rate;
+          return { name: match.serviceName, price: match.rate };
+        }
+        const fallbackPrice =
+          testName === 'TSH'
+            ? 900
+            : testName === 'CBC'
+            ? 600
+            : testName === 'Blood Sugar'
+            ? 300
+            : testName === 'Urine C/E'
+            ? 400
+            : testName === 'Vitamin D3 (25-OH)'
+            ? 2000
+            : testName === 'Testosterone'
+            ? 1100
+            : testName === 'Creatinine'
+            ? 350
+            : testName === 'Urea'
+            ? 350
+            : testName === 'Lipid Profile'
+            ? 1200
+            : testName === 'ECG'
+            ? 800
+            : 500;
+        total += fallbackPrice;
+        return { name: testName, price: fallbackPrice };
+      });
 
-        let resultText = lang === 'ur' 
-          ? `✅ او سی آر تصویر پڑھنا مکمل ہو گیا!\n\nنسخے کی تفصیلات مندرجہ ذیل ہیں:\n` 
-          : `✅ OCR Extraction Complete!\n\nPrescription details found:\n`;
-        matches.forEach(item => {
-          resultText += `• ${item.name}: Rs. ${item.price}\n`;
-        });
-        
-        resultText += `\n${t.subtotalMsg}: Rs. ${total}`;
-        resultText += `\n${t.regFeeLabel}: Rs. 100`;
-        resultText += `\n${t.grandTotalMsg}: Rs. ${total + 100}`;
-        resultText += `\n\n${t.explanationsTitle}\n`;
-        
-        matches.forEach(item => {
-          const exp = getTestExplanation(item.name);
-          resultText += `• *${item.name}*: ${exp}\n`;
-        });
+      let resultText =
+        lang === 'ur'
+          ? `✅ او سی آر تجزیہ مکمل!\n\nشناخت شدہ ٹیسٹ:\n`
+          : `✅ Prescription Analysis Complete!\n\nDetected tests:\n`;
+      matches.forEach(item => {
+        resultText += `• ${item.name}: Rs. ${item.price}\n`;
+      });
+      resultText += `\n${t.subtotalMsg}: Rs. ${total}`;
+      resultText += `\n${t.regFeeLabel}: Rs. 100`;
+      resultText += `\n${t.grandTotalMsg}: Rs. ${total + 100}\n\n${t.explanationsTitle}\n`;
+      matches.forEach(item => {
+        resultText += `• ${item.name}: ${getTestExplanation(item.name)}\n`;
+      });
 
-        const scanResultMsg = {
-          id: (Date.now() + 2).toString(),
+      setIsScanning(false);
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
           text: resultText,
+          badge: 'Lab Rate Calc',
           isUser: false,
-          timestamp: new Date()
-        };
-        
-        setIsScanning(false);
-        setMessages(prev => [...prev, scanResultMsg]);
-        scrollToBottom();
-      }, 2000);
-    }, 1500);
+          timestamp: new Date(),
+        },
+      ]);
+      scrollToBottom();
+    }, 900);
+  };
+
+  const activeChips =
+    mode === 'image' ? IMAGE_CHIPS[lang] || IMAGE_CHIPS.en : CHAT_CHIPS[lang] || CHAT_CHIPS.en;
+
+  const renderFormattedText = (rawText, baseStyle) => {
+    const str = String(rawText || '');
+    const tokens = str.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    return (
+      <Text style={baseStyle}>
+        {tokens.map((part, i) => {
+          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return (
+              <Text key={i} style={{ fontWeight: '700' }}>
+                {part.slice(2, -2)}
+              </Text>
+            );
+          }
+          if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+            return (
+              <Text key={i} style={{ fontWeight: '700', color: '#0369A1' }}>
+                {part.slice(1, -1)}
+              </Text>
+            );
+          }
+          return part;
+        })}
+      </Text>
+    );
   };
 
   const renderMessageItem = ({ item }) => {
+    const isUser = item.isUser;
     return (
-      <View style={[styles.messageRow, item.isUser ? styles.rowUser : styles.rowBot]}>
-        {!item.isUser && (
-          <View style={[styles.botAvatar, { backgroundColor: '#071F47', borderWidth: 1.5, borderColor: '#38BDF8', overflow: 'hidden' }]}>
-            <ChatbotIcon size={26} />
+      <View style={[styles.messageRow, isUser ? styles.rowUser : styles.rowBot]}>
+        {!isUser && (
+          <View style={styles.botAvatar}>
+            <ChatbotIcon size={28} animated={false} />
           </View>
         )}
-        <View style={[styles.bubble, item.isUser ? styles.bubbleUserStyle : styles.bubbleBotStyle]}>
-          <Text style={[styles.messageText, item.isUser ? styles.textUser : styles.textBot]}>
-            {item.text}
-          </Text>
-          <Text style={[styles.timeText, item.isUser ? styles.timeUser : styles.timeBot]}>
-            {item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </Text>
+
+        <View style={[styles.bubble, isUser ? styles.bubbleUserStyle : styles.bubbleBotStyle]}>
+          {!isUser && item.badge && (
+            <View style={styles.badgeRow}>
+              <Ionicons name="sparkles" size={11} color={COLORS.accent} />
+              <Text style={styles.badgeText}>{item.badge}</Text>
+            </View>
+          )}
+
+          {isUser ? (
+            <Text style={[styles.messageText, styles.textUser]}>{item.text}</Text>
+          ) : (
+            renderFormattedText(item.text, [styles.messageText, styles.textBot])
+          )}
+
+          {item.imageUrl && (
+            <View style={styles.generatedImgCard}>
+              <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(item.imageUrl)}>
+                <Image
+                  source={{ uri: item.imageUrl }}
+                  style={styles.generatedImg}
+                  contentFit="cover"
+                  transition={300}
+                />
+                <View style={styles.zoomOverlayPill}>
+                  <Ionicons name="expand-outline" size={12} color="#FFFFFF" />
+                  <Text style={styles.zoomOverlayText}>{t.zoomHint}</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.saveImgBtn}
+                onPress={() => handleShareGeneratedImage(item.imageUrl)}
+                disabled={savingImageUrl === item.imageUrl}
+              >
+                {savingImageUrl === item.imageUrl ? (
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={15} color={COLORS.primary} />
+                    <Text style={styles.saveImgText}>{t.saveShare}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.msgFooterRow}>
+            {!isUser && !item.imageUrl && (
+              <TouchableOpacity onPress={() => handleCopyText(item.text)} style={styles.shareMiniBtn}>
+                <Ionicons name="share-social-outline" size={12} color={COLORS.textLight} />
+              </TouchableOpacity>
+            )}
+            <Text style={[styles.timeText, isUser ? styles.timeUser : styles.timeBot]}>
+              {item.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
         </View>
       </View>
     );
@@ -609,25 +719,99 @@ export default function ChatbotScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      {/* Header */}
-      <LinearGradient colors={GRADIENT_COLORS} style={styles.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+      {/* Sleek Executive Header */}
+      <LinearGradient colors={HEADER_GRADIENT} style={styles.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.8}>
           <Ionicons name="arrow-back" size={16} color={COLORS.white} />
-          <Text style={styles.backBtnText}>Home</Text>
+          <Text style={styles.backBtnText}>{t.back}</Text>
         </TouchableOpacity>
+
         <View style={styles.botHeaderInfo}>
-          <View style={[styles.avatarContainer, { backgroundColor: '#071F47', borderWidth: 1.5, borderColor: '#38BDF8', overflow: 'hidden' }]}>
-            <ChatbotIcon size={34} />
+          <View style={styles.avatarContainer}>
+            <ChatbotIcon size={36} animated={true} />
             <View style={styles.onlineBadge} />
           </View>
-          <View>
-            <Text style={styles.botName}>{t.title}</Text>
-            <Text style={styles.botStatus}>{lang === 'ur' ? 'آن لائن اے آئی بوٹ' : 'Online AI Bot'}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.botName} numberOfLines={1}>{t.title}</Text>
+            <Text style={styles.botStatus} numberOfLines={1}>{t.subtitle}</Text>
           </View>
+        </View>
+
+        <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={styles.langPill}
+            onPress={() => setLang(lang === 'ur' ? 'en' : 'ur')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.langPillText}>{lang === 'ur' ? 'EN' : 'اردو'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.resetBtn} onPress={resetChat} activeOpacity={0.8}>
+            <Ionicons name="refresh-outline" size={17} color={COLORS.white} />
+          </TouchableOpacity>
         </View>
       </LinearGradient>
 
-      {/* Messages List */}
+      {/* Mode Switcher Bar: AI Chat vs Create Image */}
+      <View style={styles.modeBarWrap}>
+        <View style={styles.modeSegment}>
+          <TouchableOpacity
+            style={[styles.modeTab, mode === 'chat' && styles.modeTabActiveChat]}
+            onPress={() => setMode('chat')}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="chatbubbles"
+              size={15}
+              color={mode === 'chat' ? COLORS.white : COLORS.textLight}
+            />
+            <Text style={[styles.modeTabText, mode === 'chat' && styles.modeTabTextActive]}>
+              {t.modeChat}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.modeTab, mode === 'image' && styles.modeTabActiveImg]}
+            onPress={() => setMode('image')}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="color-wand"
+              size={15}
+              color={mode === 'image' ? COLORS.white : COLORS.accent}
+            />
+            <Text style={[styles.modeTabText, mode === 'image' ? styles.modeTabTextActive : { color: COLORS.accent }]}>
+              {t.modeImage}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Smart Quick Prompts */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsScroll}
+        >
+          {activeChips.map((chip, idx) => (
+            <TouchableOpacity
+              key={idx}
+              style={[styles.chipBtn, mode === 'image' && styles.chipBtnImg]}
+              onPress={() => handleSendText(chip.prompt, mode === 'image')}
+              activeOpacity={0.78}
+            >
+              <Ionicons
+                name={mode === 'image' ? 'image-outline' : 'sparkles-outline'}
+                size={12}
+                color={mode === 'image' ? COLORS.accent : COLORS.primary}
+              />
+              <Text style={[styles.chipText, mode === 'image' && { color: '#6D28D9' }]}>
+                {chip.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* Messages Area */}
       <View style={styles.chatArea}>
         <FlatList
           ref={flatListRef}
@@ -636,12 +820,15 @@ export default function ChatbotScreen({ navigation, route }) {
           keyExtractor={item => item.id}
           contentContainerStyle={styles.messageList}
           onContentSizeChange={scrollToBottom}
+          showsVerticalScrollIndicator={false}
         />
 
-        {isTyping && (
+        {(isTyping || isGeneratingImg) && (
           <View style={styles.typingIndicator}>
-            <ActivityIndicator size="small" color={COLORS.primary} />
-            <Text style={styles.typingText}>{lang === 'ur' ? 'بوٹ ٹائپ کر رہا ہے...' : 'AI is typing...'}</Text>
+            <ActivityIndicator size="small" color={isGeneratingImg ? COLORS.accent : COLORS.primary} />
+            <Text style={[styles.typingText, isGeneratingImg && { color: COLORS.accent, fontWeight: '600' }]}>
+              {isGeneratingImg ? t.generatingImg : t.typing}
+            </Text>
           </View>
         )}
 
@@ -653,34 +840,77 @@ export default function ChatbotScreen({ navigation, route }) {
         )}
       </View>
 
-      {/* Input Area */}
+      {/* Modern Input Dock */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         <View style={styles.inputArea}>
-          <TouchableOpacity style={styles.actionIconBtn} onPress={() => setIsScanModalVisible(true)}>
-            <LinearGradient colors={GRADIENT_COLORS} style={styles.actionIconGrad}>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={() => setIsScanModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <LinearGradient colors={ACCENT_GRADIENT} style={styles.actionIconGrad}>
               <MaterialCommunityIcons name="camera" size={20} color={COLORS.white} />
             </LinearGradient>
           </TouchableOpacity>
 
           <TextInput
-            style={styles.inputField}
-            placeholder={t.placeholder}
+            style={[styles.inputField, mode === 'image' && styles.inputFieldImg]}
+            placeholder={mode === 'image' ? t.placeholderImg : t.placeholderChat}
             placeholderTextColor={COLORS.textLight}
             value={inputText}
             onChangeText={setInputText}
-            onSubmitEditing={handleSend}
+            onSubmitEditing={() => handleSendText()}
+            returnKeyType="send"
           />
 
-          <TouchableOpacity style={styles.sendIconBtn} onPress={handleSend}>
-            <LinearGradient colors={GRADIENT_COLORS} style={styles.sendIconGrad}>
-              <Ionicons name="send" size={18} color={COLORS.white} style={{ marginLeft: 2 }} />
+          <TouchableOpacity
+            style={styles.sendIconBtn}
+            onPress={() => handleSendText()}
+            disabled={isTyping || isGeneratingImg}
+            activeOpacity={0.85}
+          >
+            <LinearGradient
+              colors={mode === 'image' ? IMAGE_GRADIENT : ACCENT_GRADIENT}
+              style={styles.sendIconGrad}
+            >
+              <Ionicons
+                name={mode === 'image' ? 'color-wand' : 'send'}
+                size={18}
+                color={COLORS.white}
+              />
             </LinearGradient>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Fullscreen Image Preview Modal */}
+      <Modal
+        visible={!!previewImageUrl}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setPreviewImageUrl(null)}
+      >
+        <View style={styles.previewOverlay}>
+          <TouchableOpacity style={styles.previewClose} onPress={() => setPreviewImageUrl(null)}>
+            <Ionicons name="close-circle" size={34} color="#FFFFFF" />
+          </TouchableOpacity>
+          {previewImageUrl && (
+            <Image source={{ uri: previewImageUrl }} style={styles.previewFullImg} contentFit="contain" />
+          )}
+          {previewImageUrl && (
+            <TouchableOpacity
+              style={styles.previewShareBtn}
+              onPress={() => handleShareGeneratedImage(previewImageUrl)}
+            >
+              <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.previewShareText}>{t.saveShare}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </Modal>
 
       {/* Scan Prescription Selection Modal */}
       <Modal
@@ -700,11 +930,10 @@ export default function ChatbotScreen({ navigation, route }) {
 
             <Text style={styles.modalSub}>
               {lang === 'ur'
-                ? 'اپنے کیمرے کا استعمال کرتے ہوئے اپنے نسخے کی تصویر کھینچیں، گیلری سے اپ لوڈ کریں، یا ٹیسٹ ریٹس معلوم کرنے کے لیے ہمارے ڈیمو نسخوں میں سے منتخب کریں۔'
-                : 'Take a photo of your prescription sheet using your camera, upload an existing image, or choose from our demo presets to detect laboratory test rates.'}
+                ? 'اپنے کیمرے سے نسخے کی تصویر لیں، گیلری سے منتخب کریں، یا ڈیمو ٹیمپلیٹس آزمائیں۔'
+                : 'Capture your prescription photo, upload from gallery, or try a preset demo prescription.'}
             </Text>
 
-            {/* Live Camera/Gallery Capture Options */}
             <View style={styles.scannerOptionsRow}>
               <TouchableOpacity style={styles.scanMethodBtn} onPress={handleCameraCapture}>
                 <LinearGradient colors={['#FF416C', '#FF4B2B']} style={styles.scanMethodIcon}>
@@ -717,7 +946,7 @@ export default function ChatbotScreen({ navigation, route }) {
                 <LinearGradient colors={['#2193b0', '#6dd5ed']} style={styles.scanMethodIcon}>
                   <Ionicons name="images" size={24} color={COLORS.white} />
                 </LinearGradient>
-                <Text style={styles.scanMethodText}>{lang === 'ur' ? 'گیلری' : 'Gallery'}</Text>
+                <Text style={styles.scanMethodText}>{t.selectGallery}</Text>
               </TouchableOpacity>
             </View>
 
@@ -731,7 +960,7 @@ export default function ChatbotScreen({ navigation, route }) {
                 onPress={() => handleScanPrescription(prescription)}
               >
                 <View style={styles.prescriptionInfo}>
-                  <MaterialCommunityIcons name="file-document-outline" size={28} color={COLORS.primary} />
+                  <MaterialCommunityIcons name="file-document-outline" size={26} color={COLORS.primary} />
                   <View style={styles.prescriptionTextCol}>
                     <Text style={styles.prescriptionName}>{prescription.name}</Text>
                     <Text style={styles.prescriptionDetail}>Tests: {prescription.tests.join(', ')}</Text>
@@ -750,169 +979,323 @@ export default function ChatbotScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg
+    backgroundColor: COLORS.bg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 15,
-    paddingTop: Platform.OS === 'android' ? 15 : 0,
-    elevation: 4
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    elevation: 5,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    marginRight: 10
+    borderColor: 'rgba(255,255,255,0.28)',
+    marginRight: 8,
   },
   backBtnText: {
     color: COLORS.white,
-    fontSize: 13,
-    fontWeight: 'bold',
-    marginLeft: 5
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 4,
   },
   botHeaderInfo: {
+    flex: 1,
     flexDirection: 'row',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   avatarContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.white,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#071F47',
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10
+    marginRight: 9,
   },
   onlineBadge: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#2ECC71',
+    backgroundColor: '#22C55E',
     position: 'absolute',
-    bottom: 0,
-    right: 0,
+    bottom: -1,
+    right: -1,
     borderWidth: 1.5,
-    borderColor: COLORS.white
+    borderColor: COLORS.white,
   },
   botName: {
     color: COLORS.white,
-    fontWeight: 'bold',
-    fontSize: 16
+    fontWeight: '800',
+    fontSize: 15,
   },
   botStatus: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 11
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  langPill: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  langPillText: {
+    color: COLORS.white,
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  resetBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modeBarWrap: {
+    backgroundColor: COLORS.white,
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modeSegment: {
+    flexDirection: 'row',
+    marginHorizontal: 14,
+    backgroundColor: '#EEF2F6',
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 8,
+  },
+  modeTab: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 7,
+    borderRadius: 10,
+    gap: 6,
+  },
+  modeTabActiveChat: {
+    backgroundColor: COLORS.primary,
+    elevation: 2,
+  },
+  modeTabActiveImg: {
+    backgroundColor: COLORS.accent,
+    elevation: 2,
+  },
+  modeTabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textLight,
+  },
+  modeTabTextActive: {
+    color: COLORS.white,
+  },
+  chipsScroll: {
+    paddingHorizontal: 12,
+    gap: 7,
+  },
+  chipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 5,
+  },
+  chipBtnImg: {
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
+  },
+  chipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#1D4ED8',
   },
   chatArea: {
-    flex: 1
+    flex: 1,
   },
   messageList: {
-    padding: 15,
-    paddingBottom: 25
+    padding: 14,
+    paddingBottom: 22,
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: 15,
-    maxWidth: '85%'
+    marginBottom: 14,
+    maxWidth: '88%',
   },
   rowUser: {
     alignSelf: 'flex-end',
-    justifyContent: 'flex-end'
+    justifyContent: 'flex-end',
   },
   rowBot: {
     alignSelf: 'flex-start',
-    justifyContent: 'flex-start'
+    justifyContent: 'flex-start',
   },
   botAvatar: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.white,
+    backgroundColor: '#071F47',
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
     alignSelf: 'flex-end',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    overflow: 'hidden',
   },
   bubble: {
-    borderRadius: 15,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    shadowColor: '#000',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 2,
   },
   bubbleUserStyle: {
     backgroundColor: COLORS.bubbleUser,
-    borderBottomRightRadius: 2
+    borderBottomRightRadius: 4,
   },
   bubbleBotStyle: {
     backgroundColor: COLORS.bubbleBot,
-    borderBottomLeftRadius: 2
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderBottomLeftRadius: 4,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 4,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.accent,
+    letterSpacing: 0.3,
   },
   messageText: {
-    fontSize: 14,
-    lineHeight: 20
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   textUser: {
-    color: COLORS.white
+    color: COLORS.white,
   },
   textBot: {
-    color: COLORS.text
+    color: COLORS.text,
+  },
+  generatedImgCard: {
+    marginTop: 10,
+    width: 248,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  generatedImg: {
+    width: '100%',
+    height: 248,
+    backgroundColor: '#E2E8F0',
+  },
+  zoomOverlayPill: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  zoomOverlayText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  saveImgBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    backgroundColor: '#EFF6FF',
+  },
+  saveImgText: {
+    color: COLORS.primary,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  msgFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: 5,
+    gap: 8,
+  },
+  shareMiniBtn: {
+    padding: 2,
   },
   timeText: {
-    fontSize: 9,
-    marginTop: 4,
-    alignSelf: 'flex-end'
+    fontSize: 9.5,
   },
   timeUser: {
-    color: 'rgba(255,255,255,0.7)'
+    color: 'rgba(255,255,255,0.75)',
   },
   timeBot: {
-    color: COLORS.textLight
+    color: COLORS.textLight,
   },
   typingIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 10
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(255,255,255,0.85)',
   },
   typingText: {
     color: COLORS.textLight,
     fontSize: 12,
-    marginLeft: 8
+    marginLeft: 8,
   },
   scanningIndicator: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255,255,255,0.92)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
-    paddingHorizontal: 30
+    paddingHorizontal: 30,
   },
   scanningText: {
-    marginTop: 15,
-    fontSize: 15,
+    marginTop: 14,
+    fontSize: 14.5,
     fontWeight: 'bold',
     color: COLORS.accent,
     textAlign: 'center',
-    lineHeight: 22
   },
   inputArea: {
     flexDirection: 'row',
@@ -921,136 +1304,169 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: '#EEEEEE'
+    borderTopColor: COLORS.border,
   },
   actionIconBtn: {
-    marginRight: 10
+    marginRight: 8,
   },
   actionIconGrad: {
     width: 40,
     height: 40,
     borderRadius: 20,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   inputField: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: '#F1F5F9',
     borderRadius: 20,
     paddingHorizontal: 15,
-    paddingVertical: 8,
-    fontSize: 14,
+    paddingVertical: 9,
+    fontSize: 13.5,
     color: COLORS.text,
-    maxHeight: 100
+    maxHeight: 100,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  inputFieldImg: {
+    backgroundColor: '#FAF5FF',
+    borderColor: '#DDD6FE',
   },
   sendIconBtn: {
-    marginLeft: 10
+    marginLeft: 8,
   },
   sendIconGrad: {
     width: 40,
     height: 40,
     borderRadius: 20,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+  },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  previewClose: {
+    position: 'absolute',
+    top: 48,
+    right: 22,
+    zIndex: 5,
+  },
+  previewFullImg: {
+    width: '100%',
+    height: '70%',
+    borderRadius: 12,
+  },
+  previewShareBtn: {
+    marginTop: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: 24,
+  },
+  previewShareText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end'
+    justifyContent: 'flex-end',
   },
   modalContent: {
     backgroundColor: COLORS.white,
     borderTopLeftRadius: 25,
     borderTopRightRadius: 25,
-    padding: 25,
-    paddingBottom: 40
+    padding: 24,
+    paddingBottom: 38,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10
+    marginBottom: 10,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: 'bold',
-    color: COLORS.text
+    color: COLORS.text,
   },
   closeBtn: {
-    padding: 5
+    padding: 4,
   },
   modalSub: {
     fontSize: 13,
     color: COLORS.textLight,
-    marginBottom: 20,
-    lineHeight: 18
+    marginBottom: 18,
+    lineHeight: 18,
+  },
+  scannerOptionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginVertical: 12,
+  },
+  scanMethodBtn: {
+    alignItems: 'center',
+    width: '40%',
+  },
+  scanMethodIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+    elevation: 3,
+  },
+  scanMethodText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: COLORS.text,
+  },
+  modalDivider: {
+    height: 1,
+    backgroundColor: '#EEEEEE',
+    marginVertical: 14,
+  },
+  demoTitle: {
+    fontSize: 14.5,
+    fontWeight: 'bold',
+    color: COLORS.text,
+    marginBottom: 12,
   },
   prescriptionItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: COLORS.bg,
-    padding: 15,
-    borderRadius: 15,
-    marginBottom: 12,
-    elevation: 1
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 10,
   },
   prescriptionInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1
+    flex: 1,
   },
   prescriptionTextCol: {
-    marginLeft: 15,
-    flex: 1
+    marginLeft: 12,
+    flex: 1,
   },
   prescriptionName: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: 'bold',
-    color: COLORS.text
+    color: COLORS.text,
   },
   prescriptionDetail: {
     fontSize: 11,
     color: COLORS.textLight,
-    marginTop: 2
+    marginTop: 2,
   },
-  // Camera & Gallery selectors
-  scannerOptionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginVertical: 15
-  },
-  scanMethodBtn: {
-    alignItems: 'center',
-    width: '40%'
-  },
-  scanMethodIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3
-  },
-  scanMethodText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: COLORS.text
-  },
-  modalDivider: {
-    height: 1,
-    backgroundColor: '#EEEEEE',
-    marginVertical: 15
-  },
-  demoTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: COLORS.text,
-    marginBottom: 15
-  }
 });

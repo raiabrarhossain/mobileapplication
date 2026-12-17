@@ -14,6 +14,7 @@ import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-ico
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { MotiView } from 'moti';
+import TeamAvatar from '../components/TeamAvatar';
 
 const GRADIENT_COLORS = ['#2D9CDB', '#8E44AD'];
 const COLORS = {
@@ -31,7 +32,7 @@ const COLORS = {
 
 const IT_DESK_PHONE = '041-8581706';
 const IT_DESK_TEL = 'tel:+92418581706';
-const IT_EMAIL = 'it@pinum.org.pk';
+const IT_EMAIL = 'info@pinum.org.pk';
 
 // High-resolution IT & Hospital Software Team Header Group Photo
 const IT_GROUP_BANNER = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=900&auto=format&fit=crop';
@@ -81,6 +82,7 @@ const TEAM_MEMBERS = [
     icon: 'briefcase',
     color: '#0B2265',
     bg: '#E0F2FE',
+    avatarVariant: 'doctor',
     verified: true,
   },
   {
@@ -94,6 +96,7 @@ const TEAM_MEMBERS = [
     icon: 'code-slash',
     color: '#2563EB',
     bg: '#EFF6FF',
+    avatarVariant: 'scientist',
     verified: true,
   },
   {
@@ -107,6 +110,7 @@ const TEAM_MEMBERS = [
     icon: 'headset',
     color: '#D97706',
     bg: '#FEF3C7',
+    avatarVariant: 'support',
     verified: false,
   },
   {
@@ -120,6 +124,7 @@ const TEAM_MEMBERS = [
     icon: 'hardware-chip',
     color: '#DC2626',
     bg: '#FEE2E2',
+    avatarVariant: 'hardware',
     verified: false,
   },
   {
@@ -133,6 +138,7 @@ const TEAM_MEMBERS = [
     icon: 'git-network',
     color: '#059669',
     bg: '#D1FAE5',
+    avatarVariant: 'network',
     verified: false,
   },
   {
@@ -146,6 +152,7 @@ const TEAM_MEMBERS = [
     icon: 'phone-portrait',
     color: '#7C3AED',
     bg: '#F5F3FF',
+    avatarVariant: 'developer',
     verified: true,
   },
 ];
@@ -320,9 +327,11 @@ export default function ITTeamScreen({ navigation, route }) {
           <View style={styles.membersGrid}>
             {TEAM_MEMBERS.map((member) => (
               <View key={member.id} style={styles.memberCard}>
-                <View style={[styles.memberIconCircle, { backgroundColor: member.bg }]}>
-                  <Ionicons name={member.icon} size={22} color={member.color} />
-                </View>
+                <TeamAvatar
+                  variant={member.avatarVariant}
+                  size={56}
+                  verified={member.verified}
+                />
 
                 <View style={styles.memberInfoCol}>
                   <View style={styles.memberNameRow}>
