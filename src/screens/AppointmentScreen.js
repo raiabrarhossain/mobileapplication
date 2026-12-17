@@ -33,8 +33,8 @@ const COLORS = {
 };
 
 const URDU_FONT = 'JameelNooriNastaleeq';
-const RECEPTION_PHONE_DISPLAY = '041-858170';
-const RECEPTION_TEL_URL = 'tel:+9241858170';
+const RECEPTION_PHONE_DISPLAY = '041-8581706';
+const RECEPTION_TEL_URL = 'tel:+92418581706';
 const HELPLINE_PHONE = '0336-1634118';
 
 export default function AppointmentScreen({ navigation, route }) {

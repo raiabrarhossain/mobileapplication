@@ -29,8 +29,8 @@ const COLORS = {
   blueBadge: '#E0F2FE',
 };
 
-const IT_DESK_PHONE = '041-858170';
-const IT_DESK_TEL = 'tel:+9241858170';
+const IT_DESK_PHONE = '041-8581706';
+const IT_DESK_TEL = 'tel:+92418581706';
 const IT_EMAIL = 'it@pinum.org.pk';
 
 // High-resolution IT & Hospital Software Team Header Group Photo

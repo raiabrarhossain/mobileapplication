@@ -33,8 +33,8 @@ const COLORS = {
   border: '#E2E8F0',
 };
 
-const APPOINTMENT_PHONE = '041-858170';
-const APPOINTMENT_TEL_URL = 'tel:+9241858170';
+const APPOINTMENT_PHONE = '041-8581706';
+const APPOINTMENT_TEL_URL = 'tel:+92418581706';
 
 const FALLBACK_TIMINGS = {
   timeDescription: 'Regular Hospital Schedule',
