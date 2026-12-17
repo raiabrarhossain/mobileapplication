@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
   Linking,
-  Dimensions,
+  useWindowDimensions,
   Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,8 +17,6 @@ import { MotiView } from 'moti';
 import { Image } from 'expo-image';
 import { PUNJAB_CARD_BASE64 } from '../assets/bannerAssets';
 const PUNJAB_HEALTH_CARD_IMG = { uri: PUNJAB_CARD_BASE64 };
-
-const { width } = Dimensions.get('window');
 
 const SEHAT_COLORS = {
   emeraldDark: '#0A432A',
@@ -212,6 +210,13 @@ const STEPS = [
 ];
 
 export default function PunjabCardScreen({ navigation, route }) {
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth >= 600;
+  const contentMaxWidth = Math.min(windowWidth, 860);
+  const benefitCardWidth = isWide
+    ? Math.floor((contentMaxWidth - 56) / 3)
+    : Math.floor((windowWidth - 44) / 2);
+
   const [lang, setLang] = useState(route.params?.language || 'en');
   const [isPosterModalVisible, setIsPosterModalVisible] = useState(false);
 
@@ -259,7 +264,7 @@ export default function PunjabCardScreen({ navigation, route }) {
         </TouchableOpacity>
       </LinearGradient>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, isWide && { maxWidth: 860, width: '100%', alignSelf: 'center' }]}>
         {/* Hero Section */}
         <LinearGradient
           colors={['#073B25', '#0E623B', '#178A53']}
@@ -347,7 +352,7 @@ export default function PunjabCardScreen({ navigation, route }) {
         <Text style={styles.sectionHeading}>{t.benefitsTitle}</Text>
         <View style={styles.benefitsGrid}>
           {BENEFITS.map((item) => (
-            <View key={item.id} style={styles.benefitCard}>
+            <View key={item.id} style={[styles.benefitCard, { width: benefitCardWidth }]}>
               <View style={[styles.benefitIconWrap, { backgroundColor: item.color + '18' }]}>
                 <FontAwesome5 name={item.icon} size={20} color={item.color} />
               </View>
@@ -743,7 +748,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   benefitCard: {
-    width: (width - 44) / 2,
     backgroundColor: SEHAT_COLORS.white,
     borderRadius: 16,
     padding: 14,

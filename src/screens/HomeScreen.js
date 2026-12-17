@@ -6,7 +6,6 @@ import { Image } from 'expo-image';
 import { useFonts } from 'expo-font';
 import {
   Alert,
-  Dimensions,
   Linking,
   Modal,
   ScrollView,
@@ -36,9 +35,6 @@ import { PUNJAB_CARD_BASE64, HOME_SAMPLING_BASE64 } from '../assets/bannerAssets
 
 const HOME_SAMPLING_POSTER_IMG = { uri: HOME_SAMPLING_BASE64 };
 const PUNJAB_HEALTH_CARD_IMG = { uri: PUNJAB_CARD_BASE64 };
-
-const { width } = Dimensions.get('window');
-const SLIDER_WIDTH = width - 40;
 
 const URDU_FONT = 'JameelNooriNastaleeq';
 
@@ -406,8 +402,9 @@ export default function HomeScreen({ navigation, route }) {
   const t = TRANSLATIONS[appLanguage] || TRANSLATIONS.en;
 
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
-  const isTablet = windowWidth >= 600;
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isLandscape = windowWidth > windowHeight;
+  const isTablet = Math.min(windowWidth, windowHeight) >= 600 || windowWidth >= 600;
   const fabRight = isTablet ? Math.max(20, Math.floor((windowWidth - 840) / 2) + 20) : 20;
   const bottomNavHeight = 65 + (insets.bottom > 0 ? insets.bottom : 15);
   const user = route.params?.user || null;
@@ -1851,7 +1848,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   slideImageContainer: {
-    width: SLIDER_WIDTH,
+    width: '100%',
     height: 180,
     borderRadius: 15,
     overflow: 'hidden',

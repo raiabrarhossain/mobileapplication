@@ -44,7 +44,10 @@ app-example
 
 # local build files and screenshots
 *.apk
+*.aab
 *.idsig
+*.keystore
+keystore.properties
 *.bundle
 *.png
 *.xml
@@ -62,5 +65,6 @@ sanitize_official_docs.py
 new_bundle.js
 *.hbc
 rebuild_and_install.ps1
+build_playstore_update.ps1
 src/assets/docs/
 

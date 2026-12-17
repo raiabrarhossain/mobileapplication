@@ -152,10 +152,15 @@ const SlideItem = memo(({ item, index, itemWidth, itemHeight }) => {
 });
 
 function HeroImageSlider({ customSlides = null }) {
-  const { width: windowWidth } = useWindowDimensions();
-  const isTablet = windowWidth >= 600;
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isTablet = Math.min(windowWidth, windowHeight) >= 600;
+  const isLandscape = windowWidth > windowHeight;
   const sliderWidth = Math.min(windowWidth - (isTablet ? 48 : 40), 860);
-  const sliderHeight = isTablet ? 340 : 220;
+  const sliderHeight = isLandscape
+    ? Math.min(300, Math.max(170, Math.round(windowHeight * 0.45)))
+    : isTablet
+      ? 340
+      : 220;
 
   const rawSlides = customSlides && customSlides.length > 0 ? customSlides : DEFAULT_SLIDES;
   const slides = rawSlides.map((s, idx) => ({
@@ -205,6 +210,7 @@ function HeroImageSlider({ customSlides = null }) {
       style={[styles.sliderContainer, { width: sliderWidth, height: sliderHeight }]}
     >
       <FlatList
+        key={`hero-slider-${Math.round(sliderWidth)}`}
         ref={flatListRef}
         data={slides}
         renderItem={renderPictureSlide}

@@ -6,7 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  Dimensions,
+  useWindowDimensions,
   Modal,
   StatusBar,
   RefreshControl,
@@ -18,8 +18,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { Image } from 'expo-image';
 
-const { width } = Dimensions.get('window');
-const COLUMN_WIDTH = (width - 48) / 2;
 const URDU_FONT = 'JameelNooriNastaleeq';
 const isUrduText = (text) => /[\u0600-\u06FF]/.test(text || '');
 
@@ -96,6 +94,10 @@ const TRANSLATIONS = {
 };
 
 export default function GalleryScreen({ navigation, route }) {
+  const { width: windowWidth } = useWindowDimensions();
+  const numColumns = windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
+  const columnWidth = Math.floor((windowWidth - 32 - numColumns * 16) / numColumns);
+
   const [selectedImage, setSelectedImage] = useState(null);
   const [galleryData, setGalleryData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -140,7 +142,7 @@ export default function GalleryScreen({ navigation, route }) {
         from={{ opacity: 0, scale: 0.9, translateY: 20 }}
         animate={{ opacity: 1, scale: 1, translateY: 0 }}
         transition={{ type: 'timing', duration: 400, delay: index * 60 }}
-        style={styles.cardContainer}
+        style={[styles.cardContainer, { width: columnWidth }]}
       >
         <TouchableOpacity
           activeOpacity={0.9}
@@ -207,10 +209,11 @@ export default function GalleryScreen({ navigation, route }) {
 
       {/* Grid List */}
       <FlatList
+        key={`gallery-cols-${numColumns}`}
         data={galleryData}
         keyExtractor={(item, index) => String(item.id || index)}
         renderItem={renderItem}
-        numColumns={2}
+        numColumns={numColumns}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -360,7 +363,6 @@ const styles = StyleSheet.create({
     paddingBottom: 30
   },
   cardContainer: {
-    width: COLUMN_WIDTH,
     margin: 8
   },
   card: {
